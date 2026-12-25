@@ -10,6 +10,7 @@ import Recall from './Recall.jsx'
 import Manager from './Manager.jsx'
 import PassportClinic, { PublicPassport } from './Passport.jsx'
 import OwnerEstimate from './OwnerEstimate.jsx'
+import Roadmap, { ModuleIcon, NextPill, modules, nextUp } from './Roadmap.jsx'
 
 const read = (k, d) => { try { return localStorage.getItem(k) || d } catch { return d } }
 const write = (k, v) => { try { localStorage.setItem(k, v) } catch { /* storage unavailable */ } }
@@ -18,9 +19,11 @@ export default function App() {
   const [lang, setLang] = useState(() => read('dv-lang', 'ar'))
   const [theme, setTheme] = useState(() => read('dv-theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
   const [tab, setTab] = useState('home')
+  const [upcoming, setUpcoming] = useState(nextUp) // selected "Coming Soon" preview
   const [visits, setVisits] = useState(seedVisits) // demo state lives in the browser (in-memory)
   const [estimates, setEstimates] = useState([]) // demo state (in-memory)
   const [petList, setPetList] = useState(pets) // demo state: lets the boarding/grooming status be edited
+  const [clinicInfo, setClinicInfo] = useState({ name: 'Daly Track Demo Clinic', vatNo: '300000000000003', address: 'الرياض، المملكة العربية السعودية' }) // demo values
   const [reminded, setReminded] = useState([]) // vaccination ids whose reminder was opened (mirrors vaccinations.reminder_sent)
   const [route, setRoute] = useState(() => location.hash)
   const t = dict[lang]
@@ -41,6 +44,7 @@ export default function App() {
     document.documentElement.classList.toggle('dark', theme === 'dark'); write('dv-theme', theme)
   }, [theme])
 
+  const openModule = (id) => { setUpcoming(id); setTab('roadmap') }
   const setBoarding = (id, boarding) => setPetList((ps) => ps.map((p) => (p.id === id ? { ...p, boarding } : p)))
   const tabs = ['home', 'checkin', 'consult', 'invoice', 'recall', 'manager', 'passport']
   const icons = { home: 'M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z', checkin: 'M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z', consult: 'M9 12h6m-6 4h6M7 3h7l5 5v13H7z', invoice: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h6', recall: 'M12 3a9 9 0 100 18 9 9 0 000-18zm0 5v4l3 2', manager: 'M4 20V10m6 10V4m6 16v-7m4 7H2', passport: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v6h-4v-2' }
@@ -152,6 +156,25 @@ export default function App() {
             </button>
           ))}
         </nav>
+
+        <div className="mt-6 border-t border-line pt-4">
+          <button onClick={() => setTab('roadmap')} className="w-full rounded-xl px-3 py-1.5 text-start text-sm font-semibold text-muted hover:bg-sunk">{t.roadmap.soon}</button>
+          <ul className="mt-1 space-y-1">
+            {modules.map((id) => {
+              const active = tab === 'roadmap' && upcoming === id
+              return (
+                <li key={id}>
+                  <button onClick={() => openModule(id)} aria-current={active ? 'page' : undefined}
+                    className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-start text-sm transition-colors ${id === nextUp ? 'border-brand' : 'border-transparent'} ${active ? 'bg-tint font-semibold text-brand' : 'text-muted hover:bg-sunk'}`}>
+                    <ModuleIcon id={id} className="h-4 w-4" />
+                    <span className="min-w-0 flex-1">{t.roadmap.modules[id].short}</span>
+                    {id === nextUp && <NextPill>{t.roadmap.next}</NextPill>}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
@@ -164,12 +187,20 @@ export default function App() {
           {/* CheckIn, Consult, Invoice, Recall, Manager and Passport are rendered as elements (not inner components) so typed text survives language/theme toggles. */}
           {tab === 'checkin' ? <CheckIn t={t} lang={lang} visits={visits} setVisits={setVisits} />
             : tab === 'consult' ? <Consult t={t} lang={lang} visits={visits} setVisits={setVisits} estimates={estimates} setEstimates={setEstimates} />
-            : tab === 'invoice' ? <Invoice t={t} lang={lang} visits={visits} setVisits={setVisits} />
+            : tab === 'invoice' ? <Invoice t={t} lang={lang} visits={visits} setVisits={setVisits} clinicInfo={clinicInfo} setClinicInfo={setClinicInfo} />
             : tab === 'recall' ? <Recall t={t} lang={lang} pets={petList} vaccinations={vaccinations} reminded={reminded}
               onReminded={(id) => setReminded((r) => (r.includes(id) ? r : [...r, id]))} />
             : tab === 'manager' ? <Manager t={t} lang={lang} visits={visits} vaccinations={vaccinations} onOpenRecall={() => setTab('recall')} />
             : tab === 'passport' ? <PassportClinic t={t} lang={lang} pets={petList} vaccinations={vaccinations} summaries={summaries} clinic={clinic} />
+            : tab === 'roadmap' ? <Roadmap t={t} selected={upcoming} onSelect={setUpcoming} />
             : <Screen />}
+          {tab === 'home' && (
+            <button onClick={() => openModule(nextUp)} className="mt-6 flex w-full items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-start md:hidden">
+              <ModuleIcon id={nextUp} />
+              <span className="flex-1 font-medium">{t.roadmap.title}</span>
+              <span className="rounded-full border border-line bg-sunk px-2.5 py-0.5 text-xs text-muted">{t.roadmap.soon}</span>
+            </button>
+          )}
         </main>
       </div>
 

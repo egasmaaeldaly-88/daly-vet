@@ -52,3 +52,19 @@ export function formatDueDate(due, lang) {
   const [y, m, d] = String(due).split('-').map(Number)
   return new Date(y, m - 1, d).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+/**
+ * QR payload for a simplified tax invoice (ZATCA Phase 1 layout as we understand it, to be verified against the official spec):
+ * TLV fields 1 seller name, 2 VAT number, 3 ISO timestamp, 4 total with VAT, 5 VAT amount; the bytes are base64-encoded.
+ */
+export function invoiceQrPayload({ seller, vatNo, time, total, vat }) {
+  const enc = new TextEncoder()
+  const bytes = []
+  ;[[1, seller], [2, vatNo], [3, new Date(time).toISOString()], [4, total.toFixed(2)], [5, vat.toFixed(2)]].forEach(([tag, val]) => {
+    const b = enc.encode(String(val))
+    bytes.push(tag, b.length, ...b)
+  })
+  return btoa(String.fromCharCode(...bytes))
+}
+
+export const docNo = (prefix, n) => `${prefix}-${String(n).padStart(6, '0')}`

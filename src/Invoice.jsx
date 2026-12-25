@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Card, Chip } from './ui.jsx'
 import { SERVICES, findService, missingServices, invoiceTotal, money } from './services.js'
-import { tx } from './utils.js'
+import { tx, docNo } from './utils.js'
+import InvoiceDoc from './InvoiceDoc.jsx'
 
 const makeId = () =>
   globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`
@@ -9,16 +10,66 @@ const makeId = () =>
 const btn = 'rounded-xl bg-brand px-4 py-2.5 font-semibold text-brand-ink hover:opacity-90'
 const btnGhost = 'rounded-xl border border-line px-4 py-2.5 font-semibold hover:bg-sunk'
 
-export default function Invoice({ t, lang, visits, setVisits }) {
+export default function Invoice({ t, lang, visits, setVisits, clinicInfo, setClinicInfo }) {
   const open = visits.filter((v) => v.status !== 'waiting' && !v.closedAt)
   const [sel, setSel] = useState(null)
   const [confirm, setConfirm] = useState(false)
   const [notice, setNotice] = useState('')
   const visit = open.find((v) => v.id === sel) ?? open[0]
 
+  const [view, setView] = useState(null) // { id, kind: 'invoice' | 'credit' }
+  const [payment, setPayment] = useState('cash')
+  const [creditAsk, setCreditAsk] = useState(null)
+  const issued = visits.filter((v) => v.closedAt && v.invoiceNo)
+  const nextInvoiceNo = Math.max(0, ...visits.map((v) => v.invoiceNo || 0)) + 1
+  const nextCreditNo = Math.max(0, ...visits.map((v) => v.creditNote?.no || 0)) + 1
+  const patchId = (id, p) => setVisits((vs) => vs.map((v) => (v.id === id ? { ...v, ...p } : v)))
+  const issueCredit = (id) => { patchId(id, { creditNote: { no: nextCreditNo, at: Date.now() } }); setCreditAsk(null) }
+
   const patch = (p) => visit && setVisits((vs) => vs.map((v) => (v.id === visit.id ? { ...v, ...p } : v)))
 
+  if (view) {
+    const vv = visits.find((v) => v.id === view.id)
+    if (vv) return <InvoiceDoc t={t} lang={lang} visit={vv} kind={view.kind} clinicInfo={clinicInfo} onBack={() => setView(null)} />
+  }
+
   const notices = notice ? <p role="status" className="rounded-xl bg-tint px-4 py-2.5 text-sm font-medium text-brand">{notice}</p> : null
+
+  const field = (k, label) => (
+    <label className="block text-sm"><span className="text-muted">{label}</span>
+      <input value={clinicInfo[k]} onChange={(e) => setClinicInfo({ ...clinicInfo, [k]: e.target.value })}
+        className="mt-1 w-full rounded-xl border border-line bg-card px-3 py-2" />
+    </label>
+  )
+  const extras = (
+    <>
+      <Card title={t.invoice.issued}>
+        {issued.length === 0 ? <p className="text-sm text-muted">{t.invoice.issuedNone}</p> : (
+          <ul className="space-y-3">
+            {issued.map((v) => (
+              <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="font-medium"><span dir="ltr">{docNo('INV', v.invoiceNo)}</span> · {tx(v.name, lang)}{v.creditNote && <> <Chip tone="warn">{t.invoice.doc.credit}</Chip></>}</span>
+                <span className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setView({ id: v.id, kind: 'invoice' })} className="rounded-full border border-line px-3 py-1.5 hover:bg-sunk">{t.invoice.view}</button>
+                  {v.creditNote
+                    ? <button type="button" onClick={() => setView({ id: v.id, kind: 'credit' })} className="rounded-full border border-line px-3 py-1.5 hover:bg-sunk">{t.invoice.creditView}</button>
+                    : creditAsk === v.id
+                      ? <span role="alert" className="flex flex-wrap items-center gap-2 text-warn">{t.invoice.creditConfirm}
+                          <button type="button" onClick={() => issueCredit(v.id)} className="rounded-full bg-brand px-3 py-1.5 text-brand-ink">{t.invoice.credit}</button>
+                          <button type="button" onClick={() => setCreditAsk(null)} className="rounded-full border border-line px-3 py-1.5 text-ink">{t.invoice.cancel}</button></span>
+                      : <button type="button" onClick={() => setCreditAsk(v.id)} className="rounded-full border border-line px-3 py-1.5 hover:bg-sunk">{t.invoice.credit}</button>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      <Card title={t.invoice.settings.title}>
+        <p className="mb-3 text-sm text-muted">{t.invoice.settings.hint}</p>
+        <div className="grid gap-3 sm:grid-cols-3">{field('name', t.invoice.settings.name)}{field('vatNo', t.invoice.settings.vatNo)}{field('address', t.invoice.settings.address)}</div>
+      </Card>
+    </>
+  )
 
   if (!visit) {
     return (
@@ -27,6 +78,7 @@ export default function Invoice({ t, lang, visits, setVisits }) {
         <Card title={t.invoice.queueTitle}>
           <p className="rounded-xl border border-dashed border-line p-4 text-center text-muted">{t.invoice.none}</p>
         </Card>
+        {extras}
       </div>
     )
   }
@@ -57,7 +109,7 @@ export default function Invoice({ t, lang, visits, setVisits }) {
   const doClose = () => {
     setNotice(t.invoice.closedOk(tx(visit.name, lang), money(invoiceTotal(items), lang)))
     setConfirm(false)
-    patch({ closedAt: Date.now() })
+    patch({ closedAt: Date.now(), invoiceNo: nextInvoiceNo, payment })
   }
   // The guard: if the vet recorded something that is not on the invoice, ask for a second, explicit click.
   const tryClose = () => (missing.length > 0 ? setConfirm(true) : doClose())
@@ -166,6 +218,13 @@ export default function Invoice({ t, lang, visits, setVisits }) {
           </div>
         </div>
 
+        <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
+          <label htmlFor="inv-pay" className="font-medium">{t.invoice.pay.label}</label>
+          <select id="inv-pay" value={payment} onChange={(e) => setPayment(e.target.value)} className="rounded-xl border border-line bg-card px-3 py-2">
+            {['cash', 'card', 'transfer'].map((k) => <option key={k} value={k}>{t.invoice.pay[k]}</option>)}
+          </select>
+        </div>
+
         {confirm ? (
           <div role="alert" className="mt-5 rounded-xl border border-warn bg-warn-tint p-4 text-warn">
             <p className="font-medium">{t.invoice.confirmText(missing.length)}</p>
@@ -178,6 +237,7 @@ export default function Invoice({ t, lang, visits, setVisits }) {
           <button type="button" onClick={tryClose} className={`${btn} mt-5`}>{t.invoice.close}</button>
         )}
       </Card>
+      {extras}
     </div>
   )
 }

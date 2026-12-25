@@ -64,3 +64,18 @@ Read `CLAUDE.md` first. Update this file at the end of every step. Keep it short
 - No-shows need appointments (a new `appointments` table, requires the owner's approval). Until then the Manager board shows long waits instead.
 - Mock vaccination dates are fixed; make them relative to today before a client demo.
 - Target market confirmed as Saudi (SAR, 9665) — change if Egypt.
+
+## Step 7 (demo only): invoice sample for client review
+- Added `src/InvoiceDoc.jsx`: printable simplified tax invoice / credit note sample (clinic details, sequential number, date/time, lines, 15% VAT, total, payment method, QR). Marked "sample for review, not an official tax invoice".
+- `Invoice.jsx`: payment method on close, sequential `invoiceNo`, "Issued invoices" list with view/print and credit note (no edit/delete after close), clinic details card (name, VAT number, address; sample values).
+- `utils.js`: `invoiceQrPayload` (TLV + base64, Phase 1 layout as understood; verify against ZATCA spec), `docNo`. `services.js`: `invoiceAmounts`, `money2`. `Manager.jsx`: credited invoices excluded from revenue. `i18n.js` (AR/EN) and `App.jsx` (clinicInfo state) updated.
+- Assumptions to confirm with the client: prices are VAT-exclusive; VAT 15%; QR field layout.
+- NOT verified: `npm run build` could not be run here (no node_modules / no network). QR + VAT logic was tested in plain Node. Run `npm install && npm run build` before sharing.
+- Not added (out of scope until the client asks): medicine inventory, online payments, VAT returns, Fatoora integration.
+- Next: confirm answers from the client, then write specs.md for the real backend (D1 + Functions, Phase 1 only).
+
+## Step 8: "Coming Soon" previews
+- New `src/Roadmap.jsx`; added to `src/App.jsx` and `src/i18n.js`. Previews only: Pharmacy (next up), booking + WhatsApp reminders, monthly reports + export. No data, API or schema.
+- Desktop: group under the sidebar tabs. Mobile: one button at the bottom of Home. Existing tabs and the bottom nav are unchanged.
+- `npm run build` NOT run in the sandbox (no network): the owner must run it.
+- Reminders stay `wa.me` links (no automatic or paid sending), as `CLAUDE.md` requires.

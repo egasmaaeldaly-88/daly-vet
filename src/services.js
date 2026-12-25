@@ -24,3 +24,12 @@ export const missingServices = (performed = [], items = []) =>
   performed.filter((id) => !items.some((i) => i.serviceId === id))
 
 export const invoiceTotal = (items = []) => items.reduce((sum, i) => sum + i.qty * i.price, 0)
+
+// Invoice math for the demo invoice document. Prices above are treated as VAT-exclusive (placeholder; confirm with the client).
+export const VAT_RATE = 0.15
+export const invoiceAmounts = (items = []) => {
+  const subtotal = invoiceTotal(items)
+  const vat = Math.round(subtotal * VAT_RATE * 100) / 100
+  return { subtotal, vat, total: Math.round((subtotal + vat) * 100) / 100 }
+}
+export const money2 = (n, lang) => (lang === 'ar' ? `${n.toFixed(2)} ر.س` : `SAR ${n.toFixed(2)}`)

@@ -24,7 +24,7 @@ function Stat({ label, value, note, children }) {
 /** Manager board: everything is computed from the visits, invoices and vaccinations that already exist. */
 export default function Manager({ t, lang, visits, vaccinations, onOpenRecall }) {
   const now = Date.now()
-  const closedToday = visits.filter((v) => v.closedAt && sameDay(v.closedAt, now))
+  const closedToday = visits.filter((v) => v.closedAt && !v.creditNote && sameDay(v.closedAt, now))
   const revenue = closedToday.reduce((sum, v) => sum + invoiceTotal(v.items ?? []), 0)
   const caught = visits.flatMap((v) => (v.items ?? []).filter((i) => i.byGuard))
   const caughtValue = caught.reduce((sum, i) => sum + i.qty * i.price, 0)
